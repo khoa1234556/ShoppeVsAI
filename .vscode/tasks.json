@@ -1,0 +1,114 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Check Prisma migration status",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"--workspace",
+				"apps/api",
+				"prisma",
+				"--",
+				"migrate",
+				"status",
+				"--schema",
+				"prisma/schema.prisma"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Apply pending Prisma migration",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:migrate"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Verify Prisma migration status",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"--workspace",
+				"apps/api",
+				"prisma",
+				"--",
+				"migrate",
+				"status",
+				"--schema",
+				"prisma/schema.prisma"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Verify order access changes",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Regenerate access schema client",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:generate"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Compile order authorization",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Apply courier assignment migration",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:migrate"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Test order authorization",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false
+		},
+		{
+			"label": "Validate phase four schema",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"--workspace",
+				"apps/api",
+				"prisma",
+				"--",
+				"validate",
+				"--schema",
+				"prisma/schema.prisma"
+			],
+			"isBackground": false
+		}
+	]
+}

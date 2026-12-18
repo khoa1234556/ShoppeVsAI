@@ -1,0 +1,259 @@
+# PROMPT XÂY DỰNG HỆ THỐNG WEB THƯƠNG MẠI ĐIỆN TỬ ĐA ĐỐI TÁC
+
+## 1. Vai trò và nhiệm vụ
+Hãy đóng vai trò kiến trúc sư phần mềm, lập trình viên full-stack và kỹ sư kiểm thử. Hãy thiết kế và xây dựng một **sàn thương mại điện tử đa đối tác** có khách hàng, đối tác bán hàng, nhân viên cửa hàng, đơn vị vận chuyển, KOL tiếp thị liên kết và ban quản trị sàn.
+
+Tôi là sinh viên, sử dụng **Windows, Visual Studio Code, Git và GitHub**. Tôi muốn vừa có một dự án chạy được vừa hiểu cách frontend, backend và database phối hợp với nhau. Giao diện và hướng dẫn sử dụng viết bằng tiếng Việt. Tên bảng, trường dữ liệu, biến, hàm và API dùng tiếng Anh nhất quán.
+
+Nếu bạn có quyền thao tác trong workspace, hãy tạo mã nguồn, chạy dự án, thực hiện migration, seed và kiểm thử. Nếu bạn chỉ có thể trả lời bằng văn bản, hãy cung cấp đường dẫn tệp, mã nguồn và lệnh PowerShell theo từng giai đoạn. Mỗi giai đoạn phải kết thúc bằng một luồng nghiệp vụ mà tôi có thể tự thao tác và kiểm tra.
+
+**Mục tiêu quan trọng nhất** là một đơn hàng có thể đi trọn vòng đời. Khách tìm sản phẩm, đặt mua, cửa hàng xác nhận và đóng gói, đơn vị vận chuyển giao hàng, sau đó hệ thống tính đúng tiền của cửa hàng, sàn, KOL và đơn vị vận chuyển. Các dashboard phải sử dụng cùng dữ liệu phát sinh từ luồng này.
+
+## 2. Công nghệ và kiến trúc
+
+Thành phần | Yêu cầu
+
+Frontend | React, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod và Tailwind CSS
+
+Backend | NestJS, TypeScript, REST API có tiền tố `/api/v1`, tài liệu OpenAPI/Swagger
+
+Database | MySQL 8, InnoDB, `utf8mb4`, migration và seed qua Prisma ORM
+
+Cấu trúc | Một repository gồm `apps/web`, `apps/api`, `docs`, `docker-compose.yml`, `.env.example` và `README.md`
+
+Xác thực | Email và mật khẩu, đăng nhập Google hoặc Facebook qua OAuth, quản lý phiên và đăng xuất
+
+Lưu tệp | Ảnh sản phẩm, ảnh tìm kiếm và hồ sơ đối tác có chính sách truy cập riêng. Có thể dùng kho tệp cục bộ khi phát triển
+
+Môi trường | Docker Compose cho MySQL. Cho phép chạy frontend và backend bằng hai terminal trong VS Code
+
+Kiểm thử và CI | Unit test cho tính tiền và phân quyền, integration test cho checkout, E2E cho luồng mua hàng, GitHub Actions chạy lint, test và build
+
+Dùng **modular monolith** cho backend. Chia module theo nghiệp vụ như `auth`, `shops`, `catalog`, `inventory`, `cart`, `orders`, `promotions`, `affiliate`, `shipping`, `finance`, `search`, `assistant`, `admin`. Frontend gọi backend qua HTTP API. Chỉ backend truy cập MySQL và quyết định quyền truy cập, tồn kho, giá cuối cùng, trạng thái đơn và các khoản tiền.
+
+## 3. Vai trò, phạm vi dữ liệu và phân quyền
+Áp dụng **RBAC kết hợp phạm vi tài nguyên**. Một người có thể đồng thời là khách hàng, KOL và chủ một cửa hàng. Một nhân viên có thể được giao quyền khác nhau tại từng cửa hàng. Giao diện cho phép chuyển không gian làm việc khi người dùng có nhiều vai trò.
+
+Vai trò | Quyền và phạm vi
+
+Khách chưa đăng nhập | Xem, tìm kiếm, lọc, chia sẻ sản phẩm và truy cập link KOL
+
+Khách hàng | Quản lý hồ sơ, địa chỉ, giỏ hàng, yêu thích, voucher, đơn mua, yêu cầu hủy hoặc trả hàng và đánh giá sản phẩm đã mua
+
+Chủ cửa hàng | Quản lý hồ sơ đối tác, sản phẩm, giá, tồn kho, đơn của cửa hàng, nhân viên, voucher, doanh thu và đối soát
+
+Nhân viên tư vấn | Xem thông tin sản phẩm, trả lời câu hỏi và xem phần thông tin đơn cần thiết để tư vấn trong cửa hàng được giao
+
+Nhân viên đóng gói | Xem danh sách cần đóng gói, SKU, số lượng, yêu cầu xử lý đặc biệt, tạo phiếu đóng gói và xác nhận bàn giao
+
+KOL | Tạo link giới thiệu sản phẩm, xem lượt nhấp, đơn được ghi nhận, thu nhập và yêu cầu thanh toán của chính mình
+
+Quản lý đơn vị vận chuyển | Xem vận đơn được giao cho đơn vị, phân công người giao và xem bảng kê cước
+
+Nhân viên giao hàng | Xem vận đơn được phân công, cập nhật lần giao, kết quả giao, lý do thất bại và bằng chứng giao hàng
+
+Quản trị vận hành | Duyệt đối tác, kiểm duyệt sản phẩm, xử lý khiếu nại, quản lý sự kiện theo quyền được cấp
+
+Quản trị tài chính | Quản lý biểu phí, nguồn tài trợ voucher, hoa hồng, hoàn tiền và đối soát
+
+Quản trị hệ thống | Quản lý vai trò, quyền hạn, cấu hình và nhật ký quản trị
+
+Định nghĩa quyền cụ thể, ví dụ `product.write`, `inventory.adjust`, `order.pack`, `shipment.assign`, `shop.revenue.read`, `voucher.publish`, `payout.approve`. Mọi API phải kiểm tra cả quyền và phạm vi của bản ghi. Ví dụ, khi nhân viên cửa hàng A gửi yêu cầu đọc đơn của cửa hàng B, backend phải từ chối dù họ biết đúng ID đơn. Chủ cửa hàng chỉ được cấp cho nhân viên các quyền thuộc phạm vi mình được phép ủy quyền.
+
+## 4. Tài khoản, đối tác và danh mục sản phẩm
+**Tài khoản khách hàng** có đăng ký, xác minh email, đăng nhập, quên mật khẩu, đăng xuất, quản lý địa chỉ nhận hàng mặc định và liên kết tài khoản Google/Facebook. Khi email của tài khoản OAuth trùng một tài khoản hiện hữu, yêu cầu xác minh quyền sở hữu trước khi liên kết.
+
+**Đăng ký đối tác** gồm tên cửa hàng, người đại diện, thông tin liên hệ, địa chỉ lấy hàng, danh mục kinh doanh, hồ sơ xác minh và giấy phép theo loại hàng. Luồng xét duyệt gồm nháp, chờ duyệt, cần bổ sung, đã duyệt, bị từ chối và tạm ngưng. Lưu người duyệt, thời điểm và lý do. Chỉ công khai các trường đã được duyệt để hiển thị cho khách.
+
+**Sản phẩm** do đối tác tạo, tự đặt giá và quản lý trong cửa hàng. Thiết kế danh mục nhiều cấp và thuộc tính thay đổi theo loại sản phẩm. Ví dụ, quần áo có kích cỡ và màu sắc, đồ điện có công suất và thời hạn bảo hành. Mỗi sản phẩm cần có:
+
+- Tên, slug, mô tả, thương hiệu, danh mục, ảnh đại diện, album ảnh và cửa hàng sở hữu.
+- Biến thể với SKU riêng, thuộc tính, giá bán, tồn kho, khối lượng và kích thước đóng gói. Sản phẩm đơn giản có thể dùng một SKU mặc định.
+- Nhóm vận chuyển như nhỏ nhẹ, tiêu chuẩn, cồng kềnh, dễ vỡ. Cho phép một sản phẩm vừa cồng kềnh vừa dễ vỡ.
+- Trạng thái nháp, chờ duyệt, đang bán, tạm ẩn hoặc bị khóa. Hết hàng là tình trạng tính từ tồn kho khả dụng.
+- Lịch sử điều chỉnh giá và tồn kho. Việc sửa sản phẩm hôm nay phải giữ nguyên tên, SKU, giá và điều kiện tính tiền đã chốt trong đơn cũ.
+
+## 5. Trải nghiệm mua sắm và checkout
+Xây dựng trang chủ, danh mục, kết quả tìm kiếm, chi tiết sản phẩm, gian hàng đối tác, giỏ hàng, trang thanh toán, yêu thích, theo dõi đơn và lịch sử mua hàng. Giao diện responsive cho điện thoại và máy tính. Mỗi trang dữ liệu cần có trạng thái đang tải, trống và lỗi.
+
+Luồng mua hàng phải hỗ trợ **giỏ nhiều cửa hàng**:
+
+1. Khách chọn đúng biến thể và số lượng. Giỏ nhóm các mặt hàng theo cửa hàng.
+2. Ở bước checkout, backend kiểm tra trạng thái bán, tồn kho, địa chỉ nhận hàng, voucher và phương thức vận chuyển. Trả về bản báo giá gồm tiền hàng, giảm giá theo từng nguồn, phí giao khách trả và tổng thanh toán.
+3. Nếu giá hoặc tồn kho thay đổi so với lúc thêm vào giỏ, hiển thị mặt hàng thay đổi và cho khách xác nhận lại.
+4. Khi khách đặt mua, tạo một **đơn tổng** để khách theo dõi và các **đơn con theo cửa hàng** để mỗi đối tác xử lý độc lập. Mỗi đơn con có thể có một hoặc nhiều kiện hàng.
+5. Dùng transaction và `idempotency key` khi đặt hàng. Hai khách cùng mua SKU cuối cùng chỉ có một người đặt thành công. Nhấn nút đặt hàng hai lần với cùng một yêu cầu chỉ tạo một đơn.
+6. Hỗ trợ COD cho bản chạy đầu tiên. Có thể thêm cổng thanh toán sandbox qua adapter. Phân biệt rõ đã đặt đơn, đã thanh toán, đã thu COD và đã đối soát tiền thu hộ.
+7. Khách có thể hủy, trả toàn bộ hoặc trả một phần theo trạng thái và chính sách của đơn. Ghi lịch sử thay đổi, hoàn tồn kho khi đủ điều kiện và điều chỉnh các khoản tiền liên quan.
+
+## 6. Mô hình doanh thu và đối soát
+Đối tác quyết định giá bán lẻ. Sàn thỏa thuận tỷ lệ giữ lại theo cửa hàng hoặc danh mục, có ngày hiệu lực. Khi chốt đơn, lưu bản sao tỷ lệ và quy tắc thực tế đã áp dụng cho từng dòng hàng.
+
+Quy ước cho phiên bản đầu:
+
+- **Tiền hàng gốc** bằng tổng giá niêm yết của từng SKU nhân số lượng.
+- **Cơ sở tính phần sàn hưởng** bằng tiền hàng gốc trừ khoản giảm do cửa hàng tài trợ. Voucher do sàn tài trợ không làm giảm số tiền đối tác được hưởng.
+- **Tiền đối tác được ghi nhận** bằng cơ sở tính phần sàn hưởng trừ phần sàn giữ lại.
+- **Hoa hồng KOL** tính trên phần tiền hàng đủ điều kiện sau mọi giảm giá, loại trừ phí vận chuyển. Mặc định sàn chi trả khoản này.
+- **Chênh lệch vận chuyển** bằng phí giao hàng thu của khách trừ số tiền phải trả cho đơn vị vận chuyển. Giá trị này có thể âm.
+- **Kết quả của sàn trên đơn** bằng phần sàn giữ lại, trừ giảm giá sàn tài trợ, trừ hoa hồng KOL, cộng chênh lệch vận chuyển và trừ các phí giao dịch phát sinh. Báo cáo doanh thu bán gói voucher riêng để tránh cộng hai lần.
+Dùng số nguyên cho VND và quy định rõ cách làm tròn phần trăm. Khi phân bổ voucher cấp đơn xuống nhiều dòng, tổng phân bổ phải bằng chính xác số tiền đã giảm. Lưu sổ giao dịch có nguồn phát sinh, đơn hàng, bên hưởng, số tiền, trạng thái và thời điểm. Khi hoàn hàng, tạo bút toán điều chỉnh liên kết giao dịch ban đầu.
+
+**Ví dụ bắt buộc dùng làm test tính tiền**. Một đơn có tiền hàng 500.000đ, cửa hàng tài trợ giảm 20.000đ, sàn tài trợ giảm 30.000đ, tỷ lệ sàn giữ lại 10%, KOL hưởng 5%, khách trả phí giao 15.000đ, hãng vận chuyển được trả 22.000đ. Giả sử không có phí khác.
+
+Kết quả cần kiểm tra | Giá trị
+
+Khách phải thanh toán | 465.000đ
+
+Sàn giữ lại trước chi phí | 48.000đ
+
+Đối tác được ghi nhận | 432.000đ
+
+KOL được ghi nhận | 22.500đ
+
+Hãng vận chuyển được ghi nhận | 22.000đ
+
+Kết quả của sàn trên đơn | **−11.500đ**
+
+Dashboard phải hiển thị được đơn có kết quả âm. Phân biệt doanh số hàng bán, tiền khách đã trả, khoản phải trả cho đối tác, doanh thu của sàn và kết quả sau chi phí.
+
+## 7. Voucher, gói voucher và sự kiện giảm giá
+Xây dựng hai luồng riêng. **Quản trị sàn** có thể phát hành voucher hoặc tổ chức sự kiện cho khách. **Đối tác** có thể mua gói voucher từ sàn rồi phát mã cho khách của cửa hàng mình. Phân biệt **giá mua gói**, **mệnh giá ưu đãi** và **bên chịu chi phí cho mỗi lần khách sử dụng**.
+
+Nhóm | Dữ liệu và quy tắc bắt buộc
+
+Nhận diện | ID, mã duy nhất, tên, mô tả, đơn vị phát hành, cửa hàng sở hữu nếu có
+
+Thời gian | Bắt đầu, kết thúc, múi giờ hiển thị, trạng thái nháp, đang hiệu lực, tạm dừng hoặc hết hạn
+
+Cách giảm | Theo phần trăm hoặc số tiền cố định, có mức giảm tối đa và giới hạn theo số tiền đủ điều kiện
+
+Ngưỡng giá | Hỗ trợ độc lập **giá tối thiểu của một sản phẩm** và **tổng giá trị tối thiểu của các dòng hàng đủ điều kiện**
+
+Phạm vi | Toàn sàn, cửa hàng, danh mục, sản phẩm hoặc SKU cụ thể, có danh sách loại trừ
+
+Hạn mức | Tổng lượt, lượt tối đa mỗi khách, ngân sách chiến dịch và số lượt còn lại trong gói đối tác đã mua
+
+Kết hợp | Quy tắc cộng dồn, thứ tự áp dụng, voucher hàng hóa và voucher phí giao
+
+Tài trợ | Sàn tài trợ, cửa hàng tài trợ hoặc chia theo tỷ lệ. Lưu số tiền từng bên thực chịu
+
+Kiểm soát | Ghi nhận giữ lượt, sử dụng, giải phóng khi thanh toán hết hạn và xử lý khi hủy hoặc hoàn hàng
+
+Ví dụ, voucher `GIAM10` giảm 10%, tối đa 50.000đ, áp dụng cho sản phẩm có đơn giá từ 100.000đ của cửa hàng A, với tổng tiền hàng đủ điều kiện từ 300.000đ. Trong giỏ có hàng của A và B, backend phải chỉ rõ dòng nào đủ điều kiện, khách tiết kiệm bao nhiêu và vì sao mã bị từ chối nếu không đạt.
+
+Đối với gói voucher, triển khai luồng **sàn tạo gói → đối tác mua → xác nhận thanh toán → cấp hạn mức → đối tác phát hành → khách sử dụng → đối soát**. Thanh toán gói được xác nhận lại nhiều lần vẫn chỉ cấp hạn mức một lần.
+
+## 8. KOL và tiếp thị liên kết
+KOL có hồ sơ, trạng thái duyệt, danh sách sản phẩm được phép quảng bá, tỷ lệ hoa hồng, bộ tạo link và dashboard riêng.
+
+- Link mẫu `/r/{trackingCode}`. Backend ghi nhận click hợp lệ, xác định KOL và sản phẩm đích, sau đó chuyển khách đến trang sản phẩm.
+- Quy tắc mặc định cho bản đầu là **lượt nhấp KOL hợp lệ cuối cùng cho cùng sản phẩm trong 7 ngày**. Trong giỏ nhiều sản phẩm, chỉ các dòng được giới thiệu mới được tính. Lưu KOL, link, thời điểm và phiên bản quy tắc trên dòng đơn.
+- Hỗ trợ khách nhấp link khi chưa đăng nhập rồi đăng nhập để mua trong cùng trình duyệt. Công khai giới hạn ghi nhận nếu đổi thiết bị hoặc mất dữ liệu phiên.
+- Loại trừ tự mua qua link của chính mình. Phân biệt lượt nhấp, đơn phát sinh, đơn đủ điều kiện trả hoa hồng và đơn đã hủy.
+- Hoa hồng chuyển từ chờ xác nhận sang khả dụng khi giao thành công và hết thời hạn hoàn trả. Hoàn một phần thì điều chỉnh hoa hồng theo phần hàng thực tế được giữ lại.
+- Dashboard hiển thị lượt nhấp, số đơn, tỷ lệ chuyển đổi có định nghĩa rõ, tiền chờ, tiền khả dụng, tiền đã thanh toán và lịch sử điều chỉnh. KOL chỉ thấy thông tin đơn đã rút gọn để tra cứu thu nhập.
+
+## 9. Vận chuyển, đóng gói và giao hàng
+Thiết kế biểu phí có phiên bản theo đơn vị vận chuyển, vùng lấy/giao, nhóm sản phẩm, khối lượng, kích thước, phụ phí dễ vỡ và ngày hiệu lực. Phân biệt **phí khách trả** với **cước sàn trả cho bên vận chuyển**.
+
+- Nhân viên đóng gói xem danh sách SKU, số lượng và yêu cầu đặc biệt. Cho phép chia một đơn con thành nhiều kiện, ghi kích thước, cân nặng và danh sách hàng trong từng kiện.
+- Có quy tắc rõ khi kiện vừa dễ vỡ vừa cồng kềnh. Ví dụ, dùng một mức cước cơ bản theo trọng lượng tính cước rồi cộng từng phụ phí đủ điều kiện đúng một lần. Lưu chi tiết phép tính trên vận đơn.
+- Luồng vận đơn gồm chờ lấy, đã lấy, đang vận chuyển, đang giao, giao thành công, giao thất bại, đang hoàn và đã hoàn. Khi giao thất bại, lưu lý do, lần giao và lịch giao lại nếu có.
+- Mỗi sự kiện hành trình ghi người cập nhật, thời điểm, trạng thái trước và sau. Kiểm tra chuyển trạng thái ở backend. Một đơn có hai kiện mới giao được một kiện phải hiển thị giao một phần.
+- Dashboard đơn vị vận chuyển có danh sách vận đơn, bộ lọc, tỷ lệ giao thành công, cước dự kiến, cước đã chốt và COD cần bàn giao.
+Quản lý riêng trạng thái **đơn hàng, thanh toán, vận đơn và đối soát** để xử lý đúng tình huống hàng đã giao nhưng COD chưa chuyển về sàn.
+
+## 10. Tìm kiếm theo tên, theo ảnh và chatbot tư vấn
+**Tìm theo tên.** Hỗ trợ tiếng Việt có dấu và không dấu, tìm theo tên, SKU, thương hiệu, danh mục, khoảng giá, cửa hàng và tình trạng còn hàng. Có phân trang và sắp xếp. Ví dụ, tìm `ao khoac` phải có thể trả về “Áo khoác”.
+
+**Tìm theo ảnh.** Khách có thể tải ảnh từ máy tính hoặc điện thoại. Backend kiểm tra loại tệp, kích thước và khả năng đọc ảnh. Dùng mô hình embedding hình ảnh để lập chỉ mục ảnh sản phẩm và tìm ảnh gần nhất theo độ tương đồng. Với dữ liệu demo nhỏ có thể so sánh vector trực tiếp. MySQL lưu thông tin sản phẩm, ảnh và phiên bản chỉ mục. Lập chỉ mục lại khi thay ảnh. Trả sản phẩm đang bán, ảnh đối chiếu và thông báo khi không có kết quả phù hợp. Ghi rõ mô hình, cách cài và cách kiểm tra bằng hai ảnh khác nhau của cùng một sản phẩm.
+
+**Chatbot tư vấn.** Chatbot được phép gọi các hàm có phạm vi rõ như `searchProducts`, `getProductDetails`, `getPublicShopCredentials` và `getApplicablePromotions`. Backend lọc dữ liệu trước khi trả cho chatbot. Giá, tồn kho, voucher và trạng thái giấy phép phải lấy từ hệ thống tại thời điểm trả lời. Chỉ cung cấp phần giấy phép được duyệt công khai.
+
+Ví dụ người dùng hỏi *“Tôi cần quà dưới 500.000đ cho người thích pha cà phê, ưu tiên cửa hàng có hồ sơ đã xác minh.”* Chatbot cần tìm hàng còn bán, trả vài lựa chọn kèm giá, lý do phù hợp, liên kết sản phẩm và thông tin xác minh có thể kiểm tra. Khi thiếu dữ liệu, hỏi thêm một câu ngắn hoặc nói rõ phần chưa xác định. Nếu chưa cấu hình dịch vụ AI, giao diện phải thể hiện trạng thái đó và vẫn cho phép khách tìm sản phẩm bằng bộ lọc thông thường.
+
+## 11. Dashboard và báo cáo
+
+Dashboard | Nội dung chính
+
+Khách hàng | Đơn đang xử lý, hành trình giao, voucher khả dụng, yêu thích, yêu cầu trả hàng
+
+Chủ cửa hàng | Doanh số, giảm giá cửa hàng tài trợ, phí sàn, tiền được nhận, đơn theo trạng thái, hàng sắp hết, sản phẩm bán chạy và hiệu quả voucher
+
+Nhân viên tư vấn | Câu hỏi chờ trả lời, sản phẩm liên quan và thông tin đơn được phép tra cứu
+
+Nhân viên đóng gói | Đơn chờ xử lý, phiếu đóng gói, kiện chờ lấy và lịch sử bàn giao
+
+KOL | Link, click, chuyển đổi, hoa hồng theo sản phẩm, số dư và lịch sử thanh toán
+
+Vận chuyển | Vận đơn theo trạng thái, giao thất bại, cước, tiền COD và đối soát
+
+Quản trị sàn | Tổng giá trị hàng bán, phần sàn hưởng, doanh thu bán gói voucher, chi phí khuyến mãi, hoa hồng KOL, chênh lệch vận chuyển, kết quả sau chi phí, hồ sơ cần duyệt và tranh chấp
+
+Mỗi chỉ số tiền phải có định nghĩa, trạng thái được tính và mốc thời gian sử dụng. Cho phép lọc theo khoảng ngày, từ số tổng mở được danh sách giao dịch cấu thành. Múi giờ hiển thị mặc định `Asia/Ho_Chi_Minh`, thời điểm lưu trong database thống nhất theo UTC.
+
+## 12. Database, API và an toàn dữ liệu
+Trước khi viết migration, hãy vẽ ERD bằng Mermaid, giải thích khóa ngoại, quan hệ nhiều–nhiều, unique constraint và index quan trọng. Các nhóm bảng tối thiểu cần bao quát:
+
+Nhóm | Thực thể chính
+
+Danh tính và quyền | Users, OAuth identities, sessions, roles, permissions, shop memberships
+
+Đối tác và catalog | Shops, partner documents, categories, products, variants, images, attributes, inventory movements
+
+Mua sắm | Addresses, carts, cart items, favorites, orders, shop orders, order items, payments, refunds, returns
+
+Khuyến mãi | Campaigns, vouchers, scopes, packages, package purchases, redemptions, funding allocations
+
+KOL | Affiliates, tracking links, clicks, attributions, commissions, payouts
+
+Vận chuyển | Carriers, rate cards, shipments, shipment items, tracking events, COD remittances
+
+Tài chính | Fee rules, ledger entries, settlements, settlement items, audit logs
+
+Thiết kế API theo tài nguyên. Với mỗi endpoint quan trọng, ghi method, path, quyền, phạm vi, request mẫu, response mẫu, mã lỗi và điều kiện nghiệp vụ. Ít nhất phải minh họa các API sau:
+
+```
+GET    /api/v1/products
+POST   /api/v1/search/image
+POST   /api/v1/assistant/messages
+POST   /api/v1/checkout/quote
+POST   /api/v1/orders
+GET    /api/v1/me/orders/{orderId}
+POST   /api/v1/shops/{shopId}/products
+POST   /api/v1/shops/{shopId}/orders/{shopOrderId}/packages
+POST   /api/v1/shops/{shopId}/voucher-package-purchases
+POST   /api/v1/affiliate/links
+GET    /api/v1/affiliate/commissions
+POST   /api/v1/shipments/{shipmentId}/events
+POST   /api/v1/admin/vouchers
+GET    /api/v1/admin/reports/financial-summary
+```
+
+Dùng hash mật khẩu phù hợp, cookie phiên `HttpOnly`, giới hạn tần suất cho đăng nhập và tải ảnh, kiểm tra dữ liệu đầu vào và bảo vệ thao tác thay đổi dữ liệu. Bí mật OAuth và AI chỉ nằm ở backend. Hồ sơ đối tác riêng tư cần kiểm tra quyền khi tải xuống. Ghi audit log cho thay đổi quyền, biểu phí, duyệt giấy phép, duyệt chi tiền và điều chỉnh tài chính.
+13. Dữ liệu demo và tiêu chí nghiệm thu
+Tạo seed chạy lại được, gồm ít nhất hai cửa hàng, hai khách, một KOL, một đơn vị vận chuyển, nhân viên tư vấn và đóng gói, quản trị viên, sản phẩm nhiều biến thể, hàng dễ vỡ, hàng cồng kềnh và hai voucher có nguồn tài trợ khác nhau. Cung cấp tài khoản demo dành cho môi trường local.
+
+Các tình huống sau phải có kết quả kiểm tra cụ thể:
+1. Mua nhiều cửa hàng. Khách checkout một lần, nhận một mã đơn tổng. Mỗi cửa hàng chỉ thấy đơn con của mình.
+2. Phân quyền nhân viên. Nhân viên đóng gói tạo được kiện nhưng bị từ chối khi gọi API doanh thu. Nhân viên tư vấn không thể thay giá hoặc cấp quyền.
+3. Tồn kho đồng thời. Hai yêu cầu mua sản phẩm cuối cùng không làm tồn kho âm. Gửi lại cùng yêu cầu không tạo đơn thứ hai.
+4. Voucher. Kiểm tra mã hết hạn, sai cửa hàng, chưa đủ đơn giá, chưa đủ tổng tiền, hết lượt và hai khách cùng dùng lượt cuối.
+5. KOL. Khách nhấp link sản phẩm A rồi mua A và B. Hệ thống chỉ tính hoa hồng cho A. Trả một phần A tạo điều chỉnh tương ứng.
+6. Giao hàng. Đơn có hai kiện được giao ở hai thời điểm. Khách thấy đúng tiến độ và bên vận chuyển nhận đúng cước của từng kiện.
+7. Đối soát. Bộ số liệu ở mục 6 cho kết quả chính xác đến từng đồng. Từ dashboard có thể mở chứng từ tạo nên từng khoản.
+8. Tìm kiếm và chatbot. Tìm không dấu ra sản phẩm có dấu, tìm ảnh trả sản phẩm tương đồng, chatbot đề xuất đúng ngân sách và chỉ trích xuất thông tin giấy phép công khai.
+9. Lịch sử. Thay đổi giá, tỷ lệ phí, chính sách KOL hoặc cước hôm nay không làm thay đổi đơn đã chốt hôm qua.
+10. Chạy lại dự án. Một người mới clone repository trên Windows có thể làm theo README để khởi động MySQL, migrate, seed, mở web, đăng nhập và đặt đơn demo.
+14. Thứ tự triển khai và đầu ra
+Giai đoạn	Kết quả có thể thao tác
+1. Nền tảng	Chạy React, NestJS và MySQL. Đăng nhập được bằng tài khoản seed, đổi không gian làm việc, xem sản phẩm thật từ database
+2. Mua bán	Đối tác tạo sản phẩm, khách tìm theo tên, thêm giỏ nhiều cửa hàng, checkout COD, cửa hàng thấy đơn và cập nhật tồn kho
+3. Vận hành	Cấp quyền nhân viên, đóng gói, bàn giao, cập nhật hành trình, giao thành công và xử lý hoàn
+4. Kinh doanh	Mua gói voucher, áp mã, tạo link KOL, tính hoa hồng, đối soát và hiển thị dashboard bằng dữ liệu thật
+5. Tính năng mở rộng	Hoàn thiện Google/Facebook OAuth, tìm kiếm theo ảnh, chatbot tư vấn, sự kiện giảm giá và báo cáo
+6. Bàn giao	Chạy các kịch bản nghiệm thu, bổ sung Swagger, ERD, README PowerShell, cấu hình GitHub Actions và hướng dẫn triển khai
+
+
+Khi bắt đầu, hãy trình bày ngắn gọn các giả định nghiệp vụ, sơ đồ kiến trúc, cấu trúc thư mục, ERD cốt lõi và luồng một đơn hàng, sau đó triển khai ngay giai đoạn 1. Sau mỗi giai đoạn, cung cấp lệnh chạy, tài khoản demo, các bước kiểm tra trên trình duyệt, kết quả test thực tế và phần còn lại. Đánh dấu rõ tích hợp nào cần thông tin đăng nhập bên ngoài, phần nào đang dùng sandbox và phần nào đã được kiểm chứng từ đầu đến cuối.

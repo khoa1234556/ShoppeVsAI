@@ -1,0 +1,746 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum ShopStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  NEEDS_CHANGES
+  REJECTED
+  SUSPENDED
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  HIDDEN
+  LOCKED
+}
+
+enum MembershipRole {
+  OWNER
+  CONSULTANT
+  PACKER
+}
+
+enum OrderStatus {
+  PLACED
+  CANCELLED
+}
+
+enum ShopOrderStatus {
+  PLACED
+  CONFIRMED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum ShipmentStatus {
+  IN_TRANSIT
+  DELIVERED
+}
+
+enum ShopReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum PaymentMethod {
+  COD
+}
+
+enum PaymentStatus {
+  COD_PENDING
+  COD_COLLECTED
+  SETTLED
+}
+
+enum ProductMediaType {
+  IMAGE
+  VIDEO
+}
+
+enum VoucherDiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum VoucherFundingSource {
+  PLATFORM
+  SHOP
+}
+
+enum AffiliateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum WorkspaceApplicationType {
+  SELLER
+  KOL
+}
+
+enum WorkspaceApplicationStatus {
+  DRAFT
+  PENDING
+  NEEDS_CHANGES
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum AffiliateCommissionStatus {
+  PENDING
+  AVAILABLE
+  PAID
+  REVERSED
+}
+
+enum VoucherPackagePurchaseStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum LedgerPartyType {
+  PLATFORM
+  SHOP
+  AFFILIATE
+  CARRIER
+}
+
+enum LedgerEntryStatus {
+  POSTED
+  REVERSED
+}
+
+enum ChatSenderRole {
+  BUYER
+  SHOP
+  BOT
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+}
+
+enum NotificationType {
+  ORDER_STATUS
+  APPLICATION_STATUS
+}
+
+enum OAuthProvider {
+  GOOGLE
+  FACEBOOK
+}
+
+model User {
+  id           String           @id @default(cuid()) @db.VarChar(30)
+  email        String           @unique @db.VarChar(191)
+  passwordHash String?          @db.VarChar(191)
+  fullName     String           @db.VarChar(120)
+  avatarUrl    String?          @db.VarChar(500)
+  isActive     Boolean          @default(true)
+  isPlatformAdmin Boolean       @default(false)
+  isCourier    Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  memberships  ShopMembership[]
+  orders       Order[]
+  addresses    CustomerAddress[]
+  courierShipments Shipment[]       @relation("AssignedCourier")
+  affiliateProfile AffiliateProfile?
+  affiliateLinks AffiliateLink[]
+  affiliateCommissions AffiliateCommission[]
+  chatThreads ChatThread[] @relation("ChatBuyer")
+  chatMessages ChatMessage[]
+  oauthAccounts OAuthAccount[]
+  notifications UserNotification[]
+  aiConversations AiConversation[]
+  applications WorkspaceApplication[] @relation("ApplicationOwner")
+  reviewedApplications WorkspaceApplication[] @relation("ApplicationReviewer")
+
+  @@map("users")
+}
+
+model RevokedSession {
+  tokenHash String   @id @db.VarChar(64)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("revoked_sessions")
+}
+
+model OAuthAccount {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  provider       OAuthProvider
+  providerUserId String        @db.VarChar(191)
+  email          String        @db.VarChar(191)
+  userId         String        @db.VarChar(30)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model Shop {
+  id          String           @id @default(cuid()) @db.VarChar(30)
+  name        String           @db.VarChar(160)
+  slug        String           @unique @db.VarChar(191)
+  status      ShopStatus       @default(DRAFT)
+  commissionRateBps Int         @default(1000)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  memberships ShopMembership[]
+  products    Product[]
+  shopOrders  ShopOrder[]
+  voucherWallet VoucherWallet?
+  voucherPurchases VoucherPackagePurchase[]
+  vouchers Voucher[]
+  chatThreads ChatThread[]
+  promotionEvents PromotionEventShop[]
+
+  @@index([status, createdAt])
+  @@map("shops")
+}
+
+model ShopMembership {
+  id        String         @id @default(cuid()) @db.VarChar(30)
+  userId    String         @db.VarChar(30)
+  shopId    String         @db.VarChar(30)
+  role      MembershipRole
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop      Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, shopId])
+  @@index([shopId, role])
+  @@map("shop_memberships")
+}
+
+model Category {
+  id        String     @id @default(cuid()) @db.VarChar(30)
+  name      String     @db.VarChar(120)
+  slug      String     @unique @db.VarChar(191)
+  parentId  String?    @db.VarChar(30)
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Category[] @relation("CategoryTree")
+  products  Product[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Product {
+  id          String        @id @default(cuid()) @db.VarChar(30)
+  shopId      String        @db.VarChar(30)
+  categoryId  String?       @db.VarChar(30)
+  name        String        @db.VarChar(191)
+  slug        String        @db.VarChar(191)
+  description String        @db.Text
+  brand       String?       @db.VarChar(120)
+  status      ProductStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  shop        Shop          @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  category    Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  variants    ProductVariant[]
+  orderItems  OrderItem[]
+  media       ProductMedia[]
+  affiliateLinks AffiliateLink[]
+  chatThreads   ChatThread[]   @relation("ChatContextProduct")
+  promotionEvents PromotionEventProduct[]
+
+  @@unique([shopId, slug])
+  @@index([status, name])
+  @@index([shopId, status])
+  @@map("products")
+}
+
+model ProductMedia {
+  id        String           @id @default(cuid()) @db.VarChar(30)
+  productId String           @db.VarChar(30)
+  url       String           @db.VarChar(500)
+  type      ProductMediaType
+  position  Int              @default(0)
+  createdAt DateTime         @default(now())
+  product   Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+  @@map("product_media")
+}
+
+model CustomerAddress {
+  id            String   @id @default(cuid()) @db.VarChar(30)
+  userId        String   @db.VarChar(30)
+  label         String   @db.VarChar(80)
+  recipientName String   @db.VarChar(120)
+  recipientPhone String  @db.VarChar(20)
+  addressLine   String   @db.VarChar(300)
+  province      String   @db.VarChar(120)
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDefault])
+  @@map("customer_addresses")
+}
+
+model ProductVariant {
+  id            String   @id @default(cuid()) @db.VarChar(30)
+  productId     String   @db.VarChar(30)
+  sku           String   @unique @db.VarChar(80)
+  name          String   @db.VarChar(120)
+  attributes    Json
+  priceVnd      Int
+  stockQuantity Int
+  weightGram    Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems    OrderItem[]
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model Order {
+  id              String        @id @default(cuid()) @db.VarChar(30)
+  userId          String        @db.VarChar(30)
+  idempotencyKey  String        @db.VarChar(128)
+  status          OrderStatus   @default(PLACED)
+  paymentMethod   PaymentMethod @default(COD)
+  paymentStatus   PaymentStatus @default(COD_PENDING)
+  recipientName   String        @db.VarChar(120)
+  recipientPhone  String        @db.VarChar(20)
+  addressLine     String        @db.VarChar(300)
+  province        String        @db.VarChar(120)
+  subtotalVnd     Int
+  shippingFeeVnd  Int
+  totalVnd        Int
+  discountVnd     Int           @default(0)
+  voucherCode     String?       @db.VarChar(80)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  shopOrders      ShopOrder[]
+  voucherRedemption VoucherRedemption?
+  ledgerEntries   LedgerEntry[]
+  notifications   UserNotification[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@map("orders")
+}
+
+model ShopOrder {
+  id             String          @id @default(cuid()) @db.VarChar(30)
+  orderId        String          @db.VarChar(30)
+  shopId         String          @db.VarChar(30)
+  status         ShopOrderStatus @default(PLACED)
+  subtotalVnd    Int
+  shippingFeeVnd Int
+  platformFeeVnd Int             @default(0)
+  shopVoucherDiscountVnd Int     @default(0)
+  affiliateCommissionVnd Int     @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shop           Shop            @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  items          OrderItem[]
+  shipment       Shipment?
+  returnRequest  ShopReturnRequest?
+  voucherAllocations VoucherAllocation[]
+  ledgerEntries LedgerEntry[]
+
+  @@index([shopId, status, createdAt])
+  @@index([orderId])
+  @@map("shop_orders")
+}
+
+model Shipment {
+  id              String         @id @default(cuid()) @db.VarChar(30)
+  shopOrderId     String         @unique @db.VarChar(30)
+  carrier         String         @db.VarChar(100)
+  trackingNumber  String         @db.VarChar(120)
+  courierUserId   String?        @db.VarChar(30)
+  status          ShipmentStatus @default(IN_TRANSIT)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  shopOrder       ShopOrder      @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+  courier         User?          @relation("AssignedCourier", fields: [courierUserId], references: [id], onDelete: SetNull)
+
+  @@index([courierUserId, status])
+  @@map("shipments")
+}
+
+model OrderItem {
+  id            String         @id @default(cuid()) @db.VarChar(30)
+  shopOrderId   String         @db.VarChar(30)
+  productId     String         @db.VarChar(30)
+  variantId     String         @db.VarChar(30)
+  productName   String         @db.VarChar(191)
+  variantName   String         @db.VarChar(120)
+  sku           String         @db.VarChar(80)
+  unitPriceVnd  Int
+  quantity      Int
+  lineTotalVnd  Int
+  affiliateLinkId String?       @db.VarChar(30)
+  createdAt     DateTime       @default(now())
+  shopOrder     ShopOrder      @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+  product       Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  affiliateLink AffiliateLink? @relation(fields: [affiliateLinkId], references: [id], onDelete: SetNull)
+  affiliateCommission AffiliateCommission?
+
+  @@index([productId])
+  @@index([variantId])
+  @@index([shopOrderId])
+  @@map("order_items")
+}
+
+model ShopReturnRequest {
+  id              String           @id @default(cuid()) @db.VarChar(30)
+  shopOrderId     String           @unique @db.VarChar(30)
+  reason          String           @db.VarChar(1000)
+  status          ShopReturnStatus @default(REQUESTED)
+  resolutionNote  String?          @db.VarChar(500)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  shopOrder       ShopOrder        @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+
+  @@map("shop_return_requests")
+}
+
+model Voucher {
+  id                 String               @id @default(cuid()) @db.VarChar(30)
+  code               String               @unique @db.VarChar(80)
+  name               String               @db.VarChar(120)
+  fundingSource      VoucherFundingSource
+  shopId             String?              @db.VarChar(30)
+  discountType       VoucherDiscountType
+  discountValue      Int
+  maxDiscountVnd     Int?
+  minimumProductPriceVnd Int              @default(0)
+  minimumSubtotalVnd Int                  @default(0)
+  maxUses            Int
+  maxUsesPerUser     Int                  @default(1)
+  usedCount          Int                  @default(0)
+  budgetVnd          Int
+  budgetUsedVnd      Int                  @default(0)
+  startsAt           DateTime
+  endsAt             DateTime
+  isActive           Boolean              @default(true)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  shop               Shop?                @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  redemptions        VoucherRedemption[]
+  promotionEvents    PromotionEventVoucher[]
+
+  @@index([shopId, isActive, startsAt, endsAt])
+  @@map("vouchers")
+}
+
+model VoucherPackage {
+  id                String                  @id @default(cuid()) @db.VarChar(30)
+  name              String                  @db.VarChar(120)
+  purchasePriceVnd  Int
+  discountBudgetVnd Int
+  voucherUses       Int
+  isActive          Boolean                 @default(true)
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  purchases         VoucherPackagePurchase[]
+
+  @@map("voucher_packages")
+}
+
+model VoucherPackagePurchase {
+  id             String                       @id @default(cuid()) @db.VarChar(30)
+  packageId      String                       @db.VarChar(30)
+  shopId         String                       @db.VarChar(30)
+  idempotencyKey String                       @db.VarChar(128)
+  status         VoucherPackagePurchaseStatus @default(PENDING)
+  createdAt      DateTime                     @default(now())
+  confirmedAt    DateTime?
+  package        VoucherPackage               @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  shop           Shop                         @relation(fields: [shopId], references: [id], onDelete: Restrict)
+
+  @@unique([shopId, idempotencyKey])
+  @@index([shopId, status, createdAt])
+  @@map("voucher_package_purchases")
+}
+
+model VoucherWallet {
+  id                  String   @id @default(cuid()) @db.VarChar(30)
+  shopId              String   @unique @db.VarChar(30)
+  remainingUses       Int      @default(0)
+  remainingBudgetVnd  Int      @default(0)
+  updatedAt           DateTime @updatedAt
+  shop                Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@map("voucher_wallets")
+}
+
+model VoucherRedemption {
+  id                    String             @id @default(cuid()) @db.VarChar(30)
+  voucherId             String             @db.VarChar(30)
+  orderId               String             @unique @db.VarChar(30)
+  userId                String             @db.VarChar(30)
+  discountVnd           Int
+  platformFundedVnd     Int                @default(0)
+  shopFundedVnd         Int                @default(0)
+  createdAt             DateTime           @default(now())
+  voucher               Voucher            @relation(fields: [voucherId], references: [id], onDelete: Restrict)
+  order                 Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  allocations           VoucherAllocation[]
+
+  @@index([voucherId, userId, createdAt])
+  @@map("voucher_redemptions")
+}
+
+model VoucherAllocation {
+  id                  String            @id @default(cuid()) @db.VarChar(30)
+  redemptionId        String            @db.VarChar(30)
+  shopOrderId         String            @db.VarChar(30)
+  discountVnd         Int
+  platformFundedVnd   Int               @default(0)
+  shopFundedVnd       Int               @default(0)
+  redemption          VoucherRedemption @relation(fields: [redemptionId], references: [id], onDelete: Cascade)
+  shopOrder           ShopOrder         @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([redemptionId, shopOrderId])
+  @@map("voucher_allocations")
+}
+
+model AffiliateProfile {
+  id            String          @id @default(cuid()) @db.VarChar(30)
+  userId        String          @unique @db.VarChar(30)
+  status        AffiliateStatus @default(PENDING)
+  commissionBps Int             @default(500)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("affiliate_profiles")
+}
+
+model WorkspaceApplication {
+  id            String                    @id @default(cuid()) @db.VarChar(30)
+  userId        String                    @db.VarChar(30)
+  type          WorkspaceApplicationType
+  status        WorkspaceApplicationStatus @default(PENDING)
+  activeKey     String?                   @unique @db.VarChar(60)
+  payload       Json
+  workspaceId   String?                   @db.VarChar(30)
+  reviewNote    String?                   @db.VarChar(1000)
+  reviewerId    String?                   @db.VarChar(30)
+  submittedAt   DateTime                  @default(now())
+  reviewedAt    DateTime?
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  user          User                      @relation("ApplicationOwner", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer      User?                     @relation("ApplicationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([userId, type, status])
+  @@index([status, type, submittedAt])
+  @@map("workspace_applications")
+}
+
+model AffiliateLink {
+  id              String               @id @default(cuid()) @db.VarChar(30)
+  trackingCode    String               @unique @db.VarChar(32)
+  affiliateUserId String               @db.VarChar(30)
+  productId       String               @db.VarChar(30)
+  clickCount      Int                  @default(0)
+  createdAt       DateTime             @default(now())
+  affiliate       User                 @relation(fields: [affiliateUserId], references: [id], onDelete: Cascade)
+  product         Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems      OrderItem[]
+  commissions     AffiliateCommission[]
+
+  @@index([affiliateUserId, createdAt])
+  @@map("affiliate_links")
+}
+
+model AffiliateCommission {
+  id              String                    @id @default(cuid()) @db.VarChar(30)
+  affiliateUserId String                    @db.VarChar(30)
+  linkId          String                    @db.VarChar(30)
+  orderItemId     String                    @unique @db.VarChar(30)
+  amountVnd       Int
+  status          AffiliateCommissionStatus @default(PENDING)
+  availableAt     DateTime
+  paidAt          DateTime?
+  createdAt       DateTime                  @default(now())
+  affiliate       User                      @relation(fields: [affiliateUserId], references: [id], onDelete: Restrict)
+  link            AffiliateLink             @relation(fields: [linkId], references: [id], onDelete: Restrict)
+  orderItem       OrderItem                 @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  @@index([affiliateUserId, status, availableAt])
+  @@map("affiliate_commissions")
+}
+
+model LedgerEntry {
+  id          String           @id @default(cuid()) @db.VarChar(30)
+  sourceKey   String           @unique @db.VarChar(191)
+  orderId     String?          @db.VarChar(30)
+  shopOrderId String?          @db.VarChar(30)
+  partyType   LedgerPartyType
+  partyId     String?          @db.VarChar(30)
+  entryType   String           @db.VarChar(60)
+  amountVnd   Int
+  status      LedgerEntryStatus @default(POSTED)
+  description String           @db.VarChar(300)
+  createdAt   DateTime         @default(now())
+  order       Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  shopOrder   ShopOrder?       @relation(fields: [shopOrderId], references: [id], onDelete: SetNull)
+
+  @@index([partyType, partyId, createdAt])
+  @@index([orderId, createdAt])
+  @@map("ledger_entries")
+}
+
+model ChatThread {
+  id        String        @id @default(cuid()) @db.VarChar(30)
+  buyerId   String        @db.VarChar(30)
+  shopId    String        @db.VarChar(30)
+  contextProductId String? @db.VarChar(30)
+  contextSku String?      @db.VarChar(80)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  buyer     User          @relation("ChatBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  shop      Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  contextProduct Product? @relation("ChatContextProduct", fields: [contextProductId], references: [id], onDelete: SetNull)
+  messages  ChatMessage[]
+
+  @@unique([buyerId, shopId])
+  @@index([shopId, updatedAt])
+  @@index([buyerId, updatedAt])
+  @@map("chat_threads")
+}
+
+model ChatMessage {
+  id         String        @id @default(cuid()) @db.VarChar(30)
+  threadId   String        @db.VarChar(30)
+  senderId   String?       @db.VarChar(30)
+  senderRole ChatSenderRole
+  body       String        @db.VarChar(2000)
+  createdAt  DateTime      @default(now())
+  thread     ChatThread    @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender     User?         @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+  @@index([senderId, createdAt])
+  @@map("chat_messages")
+}
+
+model AiConversation {
+  id            String       @id @default(cuid()) @db.VarChar(30)
+  userId        String       @db.VarChar(30)
+  title         String       @default("Cuộc trò chuyện mới") @db.VarChar(120)
+  questionCount Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages      AiMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String        @id @default(cuid()) @db.VarChar(30)
+  conversationId String        @db.VarChar(30)
+  role           AiMessageRole
+  body           String        @db.VarChar(2000)
+  createdAt      DateTime      @default(now())
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+model UserNotification {
+  id          String           @id @default(cuid()) @db.VarChar(30)
+  userId      String           @db.VarChar(30)
+  type        NotificationType
+  title       String           @db.VarChar(160)
+  body        String           @db.VarChar(500)
+  orderId     String?          @db.VarChar(30)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order       Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("user_notifications")
+}
+
+model PromotionEvent {
+  id          String                  @id @default(cuid()) @db.VarChar(30)
+  name        String                  @db.VarChar(160)
+  description String?                 @db.Text
+  startsAt    DateTime
+  endsAt      DateTime
+  isActive    Boolean                 @default(true)
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  shops       PromotionEventShop[]
+  products    PromotionEventProduct[]
+  vouchers    PromotionEventVoucher[]
+
+  @@index([isActive, startsAt, endsAt])
+  @@map("promotion_events")
+}
+
+model PromotionEventShop {
+  eventId String         @db.VarChar(30)
+  shopId  String         @db.VarChar(30)
+  event   PromotionEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  shop    Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, shopId])
+  @@index([shopId])
+  @@map("promotion_event_shops")
+}
+
+model PromotionEventProduct {
+  eventId   String         @db.VarChar(30)
+  productId String         @db.VarChar(30)
+  event     PromotionEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, productId])
+  @@index([productId])
+  @@map("promotion_event_products")
+}
+
+model PromotionEventVoucher {
+  eventId   String         @db.VarChar(30)
+  voucherId String         @db.VarChar(30)
+  event     PromotionEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  voucher   Voucher        @relation(fields: [voucherId], references: [id], onDelete: Restrict)
+
+  @@id([eventId, voucherId])
+  @@index([voucherId])
+  @@map("promotion_event_vouchers")
+}
