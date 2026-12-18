@@ -3,6 +3,19 @@ import { ConflictException } from '@nestjs/common';
 import { BusinessService } from './business.service';
 
 describe('BusinessService', () => {
+  it('returns the voucher balance only to the shop owner and defaults an absent wallet to zero', async () => {
+    const prisma = {
+      shopMembership: { findUnique: jest.fn().mockResolvedValueOnce({ role: 'OWNER' }).mockResolvedValueOnce(null) },
+      voucherWallet: { findUnique: jest.fn().mockResolvedValue(null) }
+    };
+    const service = new BusinessService(prisma as never);
+
+    await expect(service.shopVoucherBalance('owner', 'shop-1'))
+      .resolves.toEqual({ remainingUses: 0, remainingBudgetVnd: 0 });
+    await expect(service.shopVoucherBalance('outsider', 'shop-1')).rejects.toMatchObject({ status: 404 });
+    expect(prisma.voucherWallet.findUnique).toHaveBeenCalledTimes(1);
+  });
+
   it('grants a voucher package wallet only once when payment confirmation is repeated', async () => {
     const purchase = {
       id: 'purchase-1',

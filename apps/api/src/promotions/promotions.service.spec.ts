@@ -21,7 +21,8 @@ describe('PromotionsService', () => {
     await expect(service.create({
       name: 'Sale 12.12',
       startsAt: '2026-12-12T00:00:00.000Z',
-      endsAt: '2026-12-13T00:00:00.000Z'
+      endsAt: '2026-12-13T00:00:00.000Z',
+      voucherIds: ['voucher-1']
     })).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -38,7 +39,8 @@ describe('PromotionsService', () => {
       name: 'Sale 12.12',
       startsAt: '2026-12-12T00:00:00.000Z',
       endsAt: '2026-12-13T00:00:00.000Z',
-      productIds: ['product-1']
+      productIds: ['product-1'],
+      voucherIds: ['voucher-1']
     })).rejects.toBeInstanceOf(NotFoundException);
     expect(transaction.product.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
@@ -85,7 +87,22 @@ describe('PromotionsService', () => {
       name: 'Sale',
       startsAt: '2026-12-13T00:00:00.000Z',
       endsAt: '2026-12-12T00:00:00.000Z',
-      shopIds: ['shop-1']
+      shopIds: ['shop-1'],
+      voucherIds: ['voucher-1']
+    })).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('requires at least one voucher', async () => {
+    const prisma = { $transaction: jest.fn() };
+    const service = new PromotionsService(prisma as never);
+
+    await expect(service.create({
+      name: 'Sale',
+      startsAt: '2026-12-12T00:00:00.000Z',
+      endsAt: '2026-12-13T00:00:00.000Z',
+      shopIds: ['shop-1'],
+      voucherIds: []
     })).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });

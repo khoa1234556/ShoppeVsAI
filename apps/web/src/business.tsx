@@ -5,6 +5,17 @@ import { api, Product, UserProfile, VoucherInput } from './api';
 
 const formatVnd = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)}₫`;
 
+function VoucherHelp({ label, children }: { label: string; children: string }) {
+  const [open, setOpen] = useState(false);
+  return <span className={`voucher-help${open ? ' is-open' : ''}`}>
+    <span className="voucher-help-trigger" role="button" tabIndex={0} aria-label={`Giải thích ${label}`} aria-expanded={open}
+      onClick={(event) => { event.preventDefault(); setOpen(!open); }}
+      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(!open); } if (event.key === 'Escape') setOpen(false); }}
+      onBlur={() => setOpen(false)}>?</span>
+    <span className="voucher-help-content">{children}</span>
+  </span>;
+}
+
 function voucherInput(form: HTMLFormElement): VoucherInput {
   const data = new FormData(form);
   const optionalNumber = (key: string) => {
@@ -33,35 +44,55 @@ function voucherInput(form: HTMLFormElement): VoucherInput {
   };
 }
 
-function VoucherForm({ onSave }: { onSave: (voucher: VoucherInput) => void }) {
+function VoucherForm({ onSave, balance, disabled = false }: {
+  onSave: (voucher: VoucherInput) => void;
+  balance?: { remainingUses: number; remainingBudgetVnd: number };
+  disabled?: boolean;
+}) {
   const [discountType, setDiscountType] = useState<'PERCENTAGE' | 'FIXED'>('PERCENTAGE');
+  const [uses, setUses] = useState('');
+  const [budget, setBudget] = useState('');
+  const [maxDiscount, setMaxDiscount] = useState('');
+  const [discountValue, setDiscountValue] = useState('');
+  const usesExceeded = balance !== undefined && Number(uses) > balance.remainingUses;
+  const budgetExceeded = balance !== undefined && Number(budget) > balance.remainingBudgetVnd;
+  const maximumPerUse = discountType === 'FIXED'
+    ? (Number(maxDiscount) > 0 ? Math.min(Number(discountValue), Number(maxDiscount)) : Number(discountValue))
+    : Number(maxDiscount);
+  const fullBudget = Number(uses) * maximumPerUse;
   return (
     <form className="seller-form" onSubmit={(event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+      if (disabled || usesExceeded || budgetExceeded) return;
       onSave(voucherInput(event.currentTarget));
     }}>
       <div className="seller-form-grid">
-        <label>Mã voucher<input name="code" required minLength={3} maxLength={80} /></label>
-        <label>Tên chương trình<input name="name" required minLength={2} maxLength={120} /></label>
-        <label>Loại giảm
+        <label><span>Mã voucher <VoucherHelp label="mã voucher">Mã khách nhập khi thanh toán, ví dụ SALE20. Dùng 3–80 chữ cái, chữ số, dấu gạch ngang hoặc gạch dưới.</VoucherHelp></span><input name="code" required minLength={3} maxLength={80} /></label>
+        <label><span>Tên chương trình <VoucherHelp label="tên chương trình">Tên giúp bạn nhận biết voucher, ví dụ Sale Noel. Tên này khác với mã khách nhập.</VoucherHelp></span><input name="name" required minLength={2} maxLength={120} /></label>
+        <label><span>Loại giảm <VoucherHelp label="loại giảm">Chọn giảm theo phần trăm giá trị sản phẩm đủ điều kiện hoặc giảm một số tiền cố định.</VoucherHelp></span>
           <select name="discountType" value={discountType} onChange={(event) => setDiscountType(event.target.value === 'FIXED' ? 'FIXED' : 'PERCENTAGE')}>
             <option value="PERCENTAGE">Phần trăm</option>
             <option value="FIXED">Số tiền cố định</option>
           </select>
         </label>
-        <label>Giá trị giảm<input name="discountValue" type="number" min={1} max={discountType === 'PERCENTAGE' ? 100 : undefined} required />
+        <label><span>Giá trị giảm <VoucherHelp label="giá trị giảm">Nếu chọn phần trăm, nhập 20 để giảm 20%. Nếu chọn số tiền cố định, nhập 20000 để giảm 20.000₫.</VoucherHelp></span><input name="discountValue" type="number" min={1} max={discountType === 'PERCENTAGE' ? 100 : undefined} required value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} />
           <small>Phần trăm nhập số từ 1 đến 100; mức tiền nhập theo đồng.</small>
         </label>
-        <label>Giảm tối đa (₫)<input name="maxDiscountVnd" type="number" min={1} /></label>
-        <label>Đơn giá tối thiểu từng sản phẩm (₫)<input name="minimumProductPriceVnd" type="number" min={0} defaultValue={0} /></label>
-        <label>Tổng hàng tối thiểu (₫)<input name="minimumSubtotalVnd" type="number" min={0} defaultValue={0} /></label>
-        <label>Số lượt tối đa<input name="maxUses" type="number" min={1} required /></label>
-        <label>Lượt tối đa mỗi khách<input name="maxUsesPerUser" type="number" min={1} defaultValue={1} /></label>
-        <label>Ngân sách (₫)<input name="budgetVnd" type="number" min={1} required /></label>
-        <label>Bắt đầu<input name="startsAt" type="date" required /></label>
-        <label>Kết thúc<input name="endsAt" type="date" required /></label>
+        <label><span>Giảm tối đa mỗi lượt (₫) <VoucherHelp label="giảm tối đa mỗi lượt">Giới hạn tiền giảm cho mỗi lần dùng. Ví dụ giảm 20%, tối đa 100.000₫ thì đơn đủ điều kiện 1.000.000₫ chỉ được giảm 100.000₫.</VoucherHelp></span><input name="maxDiscountVnd" type="number" min={1} value={maxDiscount} onChange={(event) => setMaxDiscount(event.target.value)} /><small>Để trống nếu không giới hạn mức giảm mỗi lượt.</small></label>
+        <label><span>Đơn giá tối thiểu từng sản phẩm (₫) <VoucherHelp label="đơn giá tối thiểu từng sản phẩm">Chỉ sản phẩm có đơn giá từ mức này trở lên mới được tính giảm. Ví dụ nhập 100.000₫ thì sản phẩm giá 80.000₫ không được tính, dù mua nhiều cái. Nhập 0 để không giới hạn.</VoucherHelp></span><input name="minimumProductPriceVnd" type="number" min={0} defaultValue={0} /></label>
+        <label><span>Tổng hàng tối thiểu (₫) <VoucherHelp label="tổng hàng tối thiểu">Tổng tiền sản phẩm đủ điều kiện phải đạt mức này, chưa tính phí giao hàng. Ví dụ đặt 300.000₫ thì tổng đủ điều kiện 250.000₫ chưa dùng được voucher. Nhập 0 để không yêu cầu mức tối thiểu.</VoucherHelp></span><input name="minimumSubtotalVnd" type="number" min={0} defaultValue={0} /></label>
+        <label><span>Số lượt tối đa <VoucherHelp label="số lượt tối đa">Tổng số lần tất cả khách có thể dùng voucher. Ví dụ 50 lượt nghĩa là tối đa 50 lần áp dụng, tùy ngân sách còn lại.</VoucherHelp></span><input name="maxUses" type="number" min={1} required value={uses} onChange={(event) => setUses(event.target.value)} aria-invalid={usesExceeded} />{usesExceeded && <small>Vượt số dư {Number(uses) - balance!.remainingUses} lượt.</small>}</label>
+        <label><span>Lượt tối đa mỗi khách <VoucherHelp label="lượt tối đa mỗi khách">Giới hạn số lần một khách được dùng voucher. Ví dụ nhập 1 thì mỗi tài khoản chỉ dùng được một lần.</VoucherHelp></span><input name="maxUsesPerUser" type="number" min={1} defaultValue={1} /></label>
+        <label><span>Ngân sách (₫) <VoucherHelp label="ngân sách">Tổng số tiền dành cho voucher. Ví dụ 4.700.000₫ là tổng tiền giảm tối đa cho tất cả khách; voucher có thể hết ngân sách trước khi hết lượt.</VoucherHelp></span><input name="budgetVnd" type="number" min={1} required value={budget} onChange={(event) => setBudget(event.target.value)} aria-invalid={budgetExceeded} />
+          <small>Toàn bộ ngân sách này được dành từ số dư gói khi tạo voucher.</small>
+          {budgetExceeded && <small>Vượt số dư {formatVnd(Number(budget) - balance!.remainingBudgetVnd)}.</small>}
+        </label>
+        <label><span>Bắt đầu <VoucherHelp label="ngày bắt đầu">Voucher bắt đầu có hiệu lực từ 00:00 của ngày đã chọn theo múi giờ trên thiết bị của bạn.</VoucherHelp></span><input name="startsAt" type="date" required /></label>
+        <label><span>Kết thúc <VoucherHelp label="ngày kết thúc">Voucher có hiệu lực đến hết ngày đã chọn theo múi giờ trên thiết bị của bạn, trừ khi đã hết lượt hoặc ngân sách.</VoucherHelp></span><input name="endsAt" type="date" required /></label>
       </div>
-      <button className="button button-primary">Tạo voucher</button>
+      {Number(uses) > 0 && fullBudget > 0 && <div className="notice">Nếu cả {Number(uses)} lượt đều giảm tối đa, cần {formatVnd(fullBudget)}. Ngân sách thấp hơn vẫn được phép, nhưng voucher có thể hết ngân sách trước khi hết lượt.</div>}
+      {discountType === 'PERCENTAGE' && Number(uses) > 0 && !Number(maxDiscount) && <div className="notice">Nhập mức giảm tối đa mỗi lượt để ước tính ngân sách cho tất cả lượt.</div>}
+      <button className="button button-primary" disabled={disabled || usesExceeded || budgetExceeded}>Tạo voucher</button>
     </form>
   );
 }
@@ -71,6 +102,7 @@ export function ShopBusinessPage({ profile }: { profile?: UserProfile }) {
   const queryClient = useQueryClient();
   const packages = useQuery({ queryKey: ['voucher-packages'], queryFn: api.voucherPackages });
   const vouchers = useQuery({ queryKey: ['shop-vouchers', shopId], queryFn: () => api.shopVouchers(shopId), enabled: Boolean(shopId) });
+  const balance = useQuery({ queryKey: ['shop-voucher-balance', shopId], queryFn: () => api.shopVoucherBalance(shopId), enabled: Boolean(shopId) });
   const finance = useQuery({ queryKey: ['shop-finance', shopId], queryFn: () => api.shopFinance(shopId), enabled: Boolean(shopId) });
   const purchase = useMutation({
     mutationFn: (packageId: string) => api.purchaseVoucherPackage(shopId, packageId, crypto.randomUUID()),
@@ -81,7 +113,9 @@ export function ShopBusinessPage({ profile }: { profile?: UserProfile }) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['shop-vouchers', shopId] });
       void queryClient.invalidateQueries({ queryKey: ['shop-finance', shopId] });
-    }
+      void queryClient.invalidateQueries({ queryKey: ['shop-voucher-balance', shopId] });
+    },
+    onError: () => void queryClient.invalidateQueries({ queryKey: ['shop-voucher-balance', shopId] })
   });
   const ownsShop = profile?.activeWorkspace.id === shopId && profile.activeWorkspace.role === 'OWNER';
   if (!ownsShop) return <div className="notice error page-state">Chỉ chủ cửa hàng hiện tại mới được quản lý voucher và tài chính.</div>;
@@ -113,7 +147,11 @@ export function ShopBusinessPage({ profile }: { profile?: UserProfile }) {
       </section>
       <section className="catalog-section">
         <h2>Phát hành voucher</h2>
-        <VoucherForm onSave={(voucher) => createVoucher.mutate(voucher)} />
+        {balance.isLoading && <div className="notice">Đang tải số dư gói voucher...</div>}
+        {balance.isError && <div className="notice error">Không thể tải số dư gói voucher: {balance.error.message} <button type="button" onClick={() => void balance.refetch()}>Thử lại</button></div>}
+        {balance.data && <div className="notice">Số dư gói: <strong>{balance.data.remainingUses} lượt</strong> · Ngân sách còn <strong>{formatVnd(balance.data.remainingBudgetVnd)}</strong>. {balance.data.remainingUses === 0 || balance.data.remainingBudgetVnd === 0 ? 'Hãy yêu cầu mua gói và chờ sàn xác nhận để được cấp số dư.' : 'Số lượt và ngân sách nhập bên dưới sẽ được dành riêng cho voucher này.'}</div>}
+        <VoucherForm onSave={(voucher) => createVoucher.mutate(voucher)} balance={balance.data} disabled={!balance.data || createVoucher.isPending} />
+        {createVoucher.isSuccess && <div className="notice success">Đã tạo voucher thành công. Số dư gói đã được cập nhật.</div>}
         {createVoucher.error && <div className="notice error">{createVoucher.error.message}</div>}
       </section>
       <section className="catalog-section">

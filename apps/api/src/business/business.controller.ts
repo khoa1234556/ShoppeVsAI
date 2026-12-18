@@ -301,6 +301,12 @@ export class ShopBusinessController {
     return this.business.createShopVoucher(request.user.sub, shopId, input);
   }
 
+  @Get('voucher-balance')
+  @ApiOperation({ summary: 'Số lượt và ngân sách voucher còn lại của cửa hàng' })
+  voucherBalance(@Req() request: AuthenticatedRequest, @Param('shopId') shopId: string) {
+    return this.business.shopVoucherBalance(request.user.sub, shopId);
+  }
+
   @Get('vouchers')
   @ApiOperation({ summary: 'Danh sách voucher của cửa hàng' })
   listVouchers(@Req() request: AuthenticatedRequest, @Param('shopId') shopId: string) {

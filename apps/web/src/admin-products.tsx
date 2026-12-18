@@ -3,6 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, AdminProduct, CreateProductInput, ProductMedia } from './api';
 
 const formatVnd = (amount: number) => `${new Intl.NumberFormat('vi-VN').format(amount)}₫`;
+const statusNames: Record<string, string> = {
+  ACTIVE: 'Đang bán', HIDDEN: 'Đã ẩn', DRAFT: 'Bản nháp',
+  PENDING_REVIEW: 'Chờ duyệt', LOCKED: 'Đã khóa'
+};
 
 export function AdminProductsPage() {
   const queryClient = useQueryClient();
@@ -32,7 +36,7 @@ export function AdminProductsPage() {
 
   const pageCount = Math.max(1, Math.ceil((products.data?.total ?? 0) / 20));
   return (
-    <section className="page-section">
+    <section className="page-section admin-products-page">
       <div className="eyebrow">QUẢN TRỊ SÀN</div>
       <h1 className="page-title">Quản lý sản phẩm</h1>
       <button className="button button-primary" type="button" onClick={() => setFormState({})}>+ Thêm sản phẩm</button>
@@ -50,7 +54,7 @@ export function AdminProductsPage() {
         />
       )}
       {shops.isError && <div className="notice error">{shops.error.message}</div>}
-      <div className="seller-form-grid admin-product-filters">
+      <div className="admin-product-filters">
         <label>Tìm tên hoặc SKU
           <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Tên sản phẩm / SKU" />
         </label>
@@ -88,9 +92,9 @@ export function AdminProductsPage() {
                   ? <video src={api.mediaUrl(product.media[0].url)} />
                   : <img src={api.mediaUrl(product.media[0].url)} alt="" />
                 : <div className="admin-product-placeholder">Ảnh sản phẩm</div>}
-              <div>
+              <div className="admin-product-info">
                 <h2>{product.name}</h2>
-                <p>{product.shop.name} · {product.category?.name ?? 'Chưa phân loại'} · <span className="status-pill">{product.status}</span></p>
+                <div className="admin-product-meta"><span>{product.shop.name}</span><span>{product.category?.name ?? 'Chưa phân loại'}</span><span className="status-pill">{statusNames[product.status] ?? product.status}</span></div>
                 <small>Cập nhật {new Date(product.updatedAt).toLocaleString('vi-VN')}</small>
               </div>
               <button
@@ -108,8 +112,11 @@ export function AdminProductsPage() {
             </div>
             {product.variants.map((variant) => (
               <div className="inventory-row admin-variant-row" key={variant.id}>
-                <div><strong>{variant.name}</strong><span>SKU {variant.sku} · {formatVnd(variant.priceVnd)} · Tồn {variant.stockQuantity}</span></div>
-                <button className="button button-quiet" onClick={() => setFormState({ product, variantId: variant.id })}>Sửa biến thể này</button>
+                <div className="admin-variant-info"><strong>{variant.name}</strong><div className="admin-variant-details"><span>SKU: {variant.sku}</span><span>Giá: {formatVnd(variant.priceVnd)}</span><span>Tồn kho: {variant.stockQuantity}</span></div></div>
+                <button className="button button-quiet" onClick={() => {
+                  setFormState({ product, variantId: variant.id });
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}>Sửa biến thể này</button>
               </div>
             ))}
           </article>

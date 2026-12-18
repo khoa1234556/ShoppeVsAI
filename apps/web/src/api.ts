@@ -703,6 +703,7 @@ export const api = {
       body: JSON.stringify({ packageId })
     }),
   shopVouchers: (shopId: string) => request<ShopVoucher[]>(`/shops/${encodeURIComponent(shopId)}/vouchers`),
+  shopVoucherBalance: (shopId: string) => request<{ remainingUses: number; remainingBudgetVnd: number }>(`/shops/${encodeURIComponent(shopId)}/voucher-balance`),
   createShopVoucher: (shopId: string, data: VoucherInput) =>
     request(`/shops/${encodeURIComponent(shopId)}/vouchers`, { method: 'POST', body: JSON.stringify(data) }),
   shopFinance: (shopId: string) =>

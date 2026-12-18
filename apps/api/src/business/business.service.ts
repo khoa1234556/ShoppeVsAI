@@ -579,6 +579,15 @@ export class BusinessService {
     });
   }
 
+  async shopVoucherBalance(userId: string, shopId: string) {
+    await this.assertShopOwner(userId, shopId);
+    const wallet = await this.prisma.voucherWallet.findUnique({
+      where: { shopId },
+      select: { remainingUses: true, remainingBudgetVnd: true }
+    });
+    return wallet ?? { remainingUses: 0, remainingBudgetVnd: 0 };
+  }
+
   async listShopVouchers(userId: string, shopId: string) {
     await this.assertShopOwner(userId, shopId);
     return this.prisma.voucher.findMany({

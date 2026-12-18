@@ -28,8 +28,8 @@ describe('NotificationsService', () => {
   it('scopes read-state changes to the requesting user', async () => {
     const prisma = {
       userNotification: {
-        findFirst: jest.fn().mockResolvedValueOnce({ id: 'notice-1', readAt: null })
-          .mockResolvedValueOnce({ id: 'notice-1', readAt: new Date() }),
+        findFirst: jest.fn().mockResolvedValue({ id: 'notice-1', readAt: null }),
+        findFirstOrThrow: jest.fn().mockResolvedValue({ id: 'notice-1', readAt: new Date() }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 })
       }
     };
@@ -40,5 +40,23 @@ describe('NotificationsService', () => {
     expect(prisma.userNotification.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ id: 'notice-1', userId: 'buyer-1' })
     }));
+    expect(prisma.userNotification.findFirstOrThrow).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'notice-1', userId: 'buyer-1' }
+    }));
+  });
+
+  it('rejects an attempt to mark another user’s notification as read', async () => {
+    const prisma = {
+      userNotification: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn(),
+        findFirstOrThrow: jest.fn()
+      }
+    };
+    const service = new NotificationsService(prisma as never, {} as never);
+
+    await expect(service.markRead('other-user', 'notice-1')).rejects.toMatchObject({ status: 404 });
+    expect(prisma.userNotification.updateMany).not.toHaveBeenCalled();
+    expect(prisma.userNotification.findFirstOrThrow).not.toHaveBeenCalled();
   });
 });
